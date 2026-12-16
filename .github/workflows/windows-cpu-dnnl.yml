@@ -14,23 +14,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Install build tools
         run: python -m pip install --upgrade meson ninja
-      - name: Build oneDNN 1.1.1 (MSVC OpenMP / vcomp)
+      - name: Build oneDNN 1.1.1 (MSVC OpenMP)
         shell: pwsh
         run: |
           git clone --branch v1.1.1 --depth 1 https://github.com/uxlfoundation/oneDNN.git oneDNN
-          cmake -S oneDNN -B oneDNN-build -G "Visual Studio 17 2022" -A x64 -DCMAKE_INSTALL_PREFIX="$pwd/onednn-install" -DDNNL_CPU_RUNTIME=OMP -DDNNL_LIBRARY_TYPE=SHARED -DDNNL_BUILD_TESTS=OFF -DDNNL_BUILD_EXAMPLES=OFF -DDNNL_ARCH_OPT_FLAGS=""
+          $install = Join-Path $env:RUNNER_TEMP "onednn-install"
+          cmake -S oneDNN -B oneDNN-build -G "Visual Studio 17 2022" -A x64 -DCMAKE_INSTALL_PREFIX="$install" -DDNNL_CPU_RUNTIME=OMP -DDNNL_LIBRARY_TYPE=SHARED -DDNNL_BUILD_TESTS=OFF -DDNNL_BUILD_EXAMPLES=OFF -DDNNL_ARCH_OPT_FLAGS=""
           cmake --build oneDNN-build --config Release --parallel
           cmake --install oneDNN-build --config Release
-          $root = (Resolve-Path "onednn-install").Path
-          if (!(Test-Path "$root/include/dnnl.hpp")) { throw "oneDNN headers missing under $root" }
-          if (!(Test-Path "$root/lib/dnnl.lib")) { throw "oneDNN import library missing under $root" }
-          if (!(Test-Path "$root/bin/dnnl.dll")) { throw "oneDNN runtime DLL missing under $root" }
-          "DNNL_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-      - name: Configure lc0
+          if (!(Test-Path "$install/include/dnnl.hpp")) { throw "oneDNN headers missing under $install" }
+          if (!(Test-Path "$install/lib/dnnl.lib")) { throw "oneDNN import library missing under $install" }
+          if (!(Test-Path "$install/bin/dnnl.dll")) { throw "oneDNN runtime DLL missing under $install" }
+          "DNNL_ROOT=$install" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Configure lc0 with MSVC
         shell: pwsh
         run: |
+          where.exe cl
           meson setup build --backend ninja --buildtype release -Dbuild_backends=true -Dlc0=true -Donnx=false -Dplain_cuda=false -Ddx=false -Dopencl=false -Dblas=true -Ddnnl=true -Donednn=true -Ddnnl_dir="$env:DNNL_ROOT" -Dopenblas=false -Dmkl=false -Daccelerate=false -Dgtest=false -Dnative_arch=false
       - name: Build lc0
         run: meson compile -C build
