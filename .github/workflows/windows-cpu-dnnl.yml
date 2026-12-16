@@ -19,7 +19,7 @@ jobs:
       - name: Install oneDNN
         shell: pwsh
         run: |
-          vcpkg install dnnl:x64-windows
+          vcpkg install onednn:x64-windows
           "DNNL_ROOT=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Configure
         shell: pwsh
