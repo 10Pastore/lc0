@@ -246,7 +246,10 @@ void Engine::Go(const GoParams& params) {
   if (!last_position_) NewGame();
   InitializeSearchPosition(params.ponder);
   last_go_params_ = params;
-  if (!params.ponder && options_.Get<bool>(kOwnBook)) {
+  // Analysis GUIs use `go infinite`. Never answer those requests from the
+  // opening book: doing so emits bestmove without any ThinkingInfo, leaving
+  // the GUI with no analysis to display.
+  if (!params.ponder && !params.infinite && options_.Get<bool>(kOwnBook)) {
     Position current = last_position_->startpos;
     for (const Move move : last_position_->moves) current = Position(current, move);
     const auto book_move = ProbePolyglotBook(
