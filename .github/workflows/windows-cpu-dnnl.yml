@@ -45,7 +45,10 @@ jobs:
           $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
           if (!$openmp) { throw "x64 MSVC OpenMP runtime vcomp140.dll not found under $env:VCToolsRedistDir" }
           $openmpDir = $openmp.Directory.FullName
-          $env:PATH = "$env:DNNL_ROOT/bin;$openmpDir;$env:PATH"
+          $zlibDll = Join-Path $PWD "build/subprojects/zlib-1.2.11/z.dll"
+          if (!(Test-Path $zlibDll)) { throw "zlib runtime DLL not found: $zlibDll" }
+          $zlibDir = Split-Path $zlibDll -Parent
+          $env:PATH = "$env:DNNL_ROOT/bin;$openmpDir;$zlibDir;$env:PATH"
           where.exe vcomp140.dll
           & dumpbin.exe /dependents build/lc0.exe
           & dumpbin.exe /dependents "$env:DNNL_ROOT/bin/dnnl.dll"
@@ -64,6 +67,7 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/lc0.exe dist/
           Copy-Item "$env:DNNL_ROOT/bin/dnnl.dll" dist/
+          Copy-Item "build/subprojects/zlib-1.2.11/z.dll" dist/
           $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
           if (!$openmp) { throw "x64 MSVC OpenMP runtime vcomp140.dll not found" }
           Copy-Item $openmp.FullName dist/
