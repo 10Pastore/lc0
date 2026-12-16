@@ -42,8 +42,14 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path 'build/lc0.exe')) { throw 'lc0.exe was not produced' }
-          & 'build/lc0.exe' --version
-          ("uci" + [Environment]::NewLine + "quit") | & 'build/lc0.exe' | Tee-Object -FilePath uci-output.txt
+          $env:PATH = "$env:DNNL_ROOT/bin;$env:PATH"
+          & 'build/lc0.exe' --version 2>&1 | Tee-Object -FilePath version-output.txt
+          if ($LASTEXITCODE -ne 0) { throw "lc0 --version failed with exit code $LASTEXITCODE" }
+          @('uci', 'quit') | Set-Content -Encoding ascii uci-input.txt
+          cmd.exe /d /c "build\lc0.exe < uci-input.txt > uci-output.txt 2>&1"
+          if ($LASTEXITCODE -ne 0) { Get-Content uci-output.txt -ErrorAction SilentlyContinue; throw "lc0 UCI startup failed with exit code $LASTEXITCODE" }
+          if (!(Test-Path 'uci-output.txt')) { throw 'UCI output file was not created' }
+          Get-Content uci-output.txt
           if (!(Select-String -Path uci-output.txt -Pattern 'option name OwnBook')) { throw 'OwnBook UCI option missing' }
           if (!(Select-String -Path uci-output.txt -Pattern 'option name BookFile')) { throw 'BookFile UCI option missing' }
       - name: Package
