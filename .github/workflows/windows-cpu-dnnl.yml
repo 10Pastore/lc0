@@ -1,4 +1,4 @@
-name: Windows CPU oneDNN
+name: Windows CPU oneDNN 1.1.1
 on:
   workflow_dispatch:
   push:
@@ -16,30 +16,40 @@ jobs:
           python-version: '3.12'
       - name: Install build tools
         run: python -m pip install --upgrade meson ninja
-      - name: Install oneDNN
+      - name: Build oneDNN 1.1.1 (MSVC OpenMP / vcomp)
         shell: pwsh
         run: |
-          vcpkg install onednn:x64-windows
-          "DNNL_ROOT=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" | Out-File -FilePath $env:GITHUB_ENV -Append
-      - name: Configure
+          git clone --branch v1.1.1 --depth 1 https://github.com/uxlfoundation/oneDNN.git oneDNN
+          cmake -S oneDNN -B oneDNN-build -G "Visual Studio 17 2022" -A x64 -DCMAKE_INSTALL_PREFIX="$pwd/onednn-install" -DDNNL_CPU_RUNTIME=OMP -DDNNL_LIBRARY_TYPE=SHARED -DDNNL_BUILD_TESTS=OFF -DDNNL_BUILD_EXAMPLES=OFF -DDNNL_ARCH_OPT_FLAGS=""
+          cmake --build oneDNN-build --config Release --parallel
+          cmake --install oneDNN-build --config Release
+          $root = (Resolve-Path "onednn-install").Path
+          if (!(Test-Path "$root/include/dnnl.hpp")) { throw "oneDNN headers missing under $root" }
+          if (!(Test-Path "$root/lib/dnnl.lib")) { throw "oneDNN import library missing under $root" }
+          if (!(Test-Path "$root/bin/dnnl.dll")) { throw "oneDNN runtime DLL missing under $root" }
+          "DNNL_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Configure lc0
         shell: pwsh
         run: |
           meson setup build --backend ninja --buildtype release -Dbuild_backends=true -Dlc0=true -Donnx=false -Dplain_cuda=false -Ddx=false -Dopencl=false -Dblas=true -Ddnnl=true -Donednn=true -Ddnnl_dir="$env:DNNL_ROOT" -Dopenblas=false -Dmkl=false -Daccelerate=false -Dgtest=false -Dnative_arch=false
-      - name: Build
+      - name: Build lc0
         run: meson compile -C build
-      - name: Verify
+      - name: Verify executable and UCI options
         shell: pwsh
         run: |
           if (!(Test-Path 'build/lc0.exe')) { throw 'lc0.exe was not produced' }
           & 'build/lc0.exe' --version
+          ("uci" + [Environment]::NewLine + "quit") | & 'build/lc0.exe' | Tee-Object -FilePath uci-output.txt
+          if (!(Select-String -Path uci-output.txt -Pattern 'option name OwnBook')) { throw 'OwnBook UCI option missing' }
+          if (!(Select-String -Path uci-output.txt -Pattern 'option name BookFile')) { throw 'BookFile UCI option missing' }
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/lc0.exe dist/
-          Copy-Item "$env:DNNL_ROOT/bin/*.dll" dist/ -ErrorAction SilentlyContinue
+          Copy-Item "$env:DNNL_ROOT/bin/dnnl.dll" dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: lc0-v0.33.0-rc0-windows-cpu-dnnl-ownbook
+          name: lc0-v0.33.0-rc0-windows-cpu-dnnl-1.1.1-polyglot-ownbook
           path: dist/*
           if-no-files-found: error
