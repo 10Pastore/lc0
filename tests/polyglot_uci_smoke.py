@@ -60,6 +60,9 @@ def until(prefix, timeout=30):
 try:
     send("uci")
     until("uciok")
+    # The trivial backend avoids requiring a neural-network weights file
+    # for book-hit tests. It also lets the no-hit path exercise search itself.
+    send("setoption name Backend value trivial")
     send("setoption name OwnBook value true")
     send("setoption name BookFile value " + str(BOOK))
     send("isready")
