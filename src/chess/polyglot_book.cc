@@ -796,13 +796,13 @@ uint64_t Be(const unsigned char* p, int n) {
 uint64_t Hash(const Position& pos) {
   std::istringstream in(PositionToFen(pos));
   std::string placement, turn, rights, ep; in>>placement>>turn>>rights>>ep;
-  uint64_t h=0; int rank=7,file=0;
+  uint64_t h=0; int rank=7,file=0; char squares[64] = {};
   for (char c:placement) {
     if(c=='/'){--rank;file=0;continue;}
     if(c>='1'&&c<='8'){file+=c-'0';continue;}
     bool white=(c>='A'&&c<='Z'); char p=white?c-'A'+'a':c;
     int t=p=='p'?0:p=='n'?1:p=='b'?2:p=='r'?3:p=='q'?4:p=='k'?5:-1;
-    if(t>=0) h^=kRandom[64*(t*2+(white?1:0))+rank*8+file];
+    if(t>=0) { h^=kRandom[64*(t*2+(white?1:0))+rank*8+file]; squares[rank*8+file]=c; }
     ++file;
   }
   if(rights.find('K')!=std::string::npos)h^=kRandom[768];
@@ -811,16 +811,9 @@ uint64_t Hash(const Position& pos) {
   if(rights.find('q')!=std::string::npos)h^=kRandom[771];
   if(ep.size()==2 && ep[0]>='a' && ep[0]<='h') {
     int ef=ep[0]-'a', er=ep[1]-'1', pr=turn=="w"?er-1:er+1;
-    std::string rows[8]; std::istringstream rows_in(placement);
-    for(int i=0;i<8;++i) rows_in>>rows[i];
-    auto at=[&](int f,int r) {
-      int x=0; for(char c:rows[7-r]) {
-        if(c>='1'&&c<='8')x+=c-'0';
-        else {if(x==f)return c;++x;}
-      } return ' ';
-    };
     char pawn=turn=="w"?'P':'p';
-    if(pr>=0&&pr<8&&((ef>0&&at(ef-1,pr)==pawn)||(ef<7&&at(ef+1,pr)==pawn)))
+    if(pr>=0&&pr<8&&((ef>0&&squares[pr*8+ef-1]==pawn)||
+                       (ef<7&&squares[pr*8+ef+1]==pawn)))
       h^=kRandom[772+ef];
   }
   if(turn=="w")h^=kRandom[780];
