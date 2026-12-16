@@ -42,8 +42,8 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path 'build/lc0.exe')) { throw 'lc0.exe was not produced' }
-          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$openmp) { throw "MSVC OpenMP runtime vcomp140.dll not found under $env:VCToolsRedistDir" }
+          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (!$openmp) { throw "x64 MSVC OpenMP runtime vcomp140.dll not found under $env:VCToolsRedistDir" }
           $openmpDir = $openmp.Directory.FullName
           $env:PATH = "$env:DNNL_ROOT/bin;$openmpDir;$env:PATH"
           where.exe vcomp140.dll
@@ -64,8 +64,8 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/lc0.exe dist/
           Copy-Item "$env:DNNL_ROOT/bin/dnnl.dll" dist/
-          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse | Select-Object -First 1
-          if (!$openmp) { throw "MSVC OpenMP runtime vcomp140.dll not found" }
+          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (!$openmp) { throw "x64 MSVC OpenMP runtime vcomp140.dll not found" }
           Copy-Item $openmp.FullName dist/
       - uses: actions/upload-artifact@v4
         with:
