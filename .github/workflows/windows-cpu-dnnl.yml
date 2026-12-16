@@ -1,4 +1,4 @@
-name: Windows CPU oneDNN 1.1.1
+name: Windows CPU oneDNN 2.2.4
 on:
   workflow_dispatch:
   push:
@@ -19,10 +19,10 @@ jobs:
           arch: x64
       - name: Install build tools
         run: python -m pip install --upgrade meson ninja
-      - name: Build oneDNN 1.1.1 (MSVC OpenMP)
+      - name: Build oneDNN 2.2.4 (MSVC OpenMP)
         shell: pwsh
         run: |
-          git clone --branch v1.1.1 --depth 1 https://github.com/uxlfoundation/oneDNN.git oneDNN
+          git clone --branch v2.2.4 --depth 1 https://github.com/uxlfoundation/oneDNN.git oneDNN
           $install = Join-Path $env:RUNNER_TEMP "onednn-install"
           cmake -S oneDNN -B oneDNN-build -G "Visual Studio 17 2022" -A x64 -DCMAKE_INSTALL_PREFIX="$install" -DDNNL_CPU_RUNTIME=OMP -DDNNL_LIBRARY_TYPE=SHARED -DDNNL_BUILD_TESTS=OFF -DDNNL_BUILD_EXAMPLES=OFF -DDNNL_ARCH_OPT_FLAGS=""
           cmake --build oneDNN-build --config Release --parallel
@@ -54,6 +54,6 @@ jobs:
           Copy-Item "$env:DNNL_ROOT/bin/dnnl.dll" dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: lc0-v0.33.0-rc0-windows-cpu-dnnl-1.1.1-polyglot-ownbook
+          name: lc0-v0.33.0-rc0-windows-cpu-dnnl-2.2.4-polyglot-ownbook
           path: dist/*
           if-no-files-found: error
