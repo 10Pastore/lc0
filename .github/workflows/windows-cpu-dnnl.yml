@@ -42,7 +42,13 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path 'build/lc0.exe')) { throw 'lc0.exe was not produced' }
-          $env:PATH = "$env:DNNL_ROOT/bin;$env:PATH"
+          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$openmp) { throw "MSVC OpenMP runtime vcomp140.dll not found under $env:VCToolsRedistDir" }
+          $openmpDir = $openmp.Directory.FullName
+          $env:PATH = "$env:DNNL_ROOT/bin;$openmpDir;$env:PATH"
+          where.exe vcomp140.dll
+          & dumpbin.exe /dependents build/lc0.exe
+          & dumpbin.exe /dependents "$env:DNNL_ROOT/bin/dnnl.dll"
           & 'build/lc0.exe' --version 2>&1 | Tee-Object -FilePath version-output.txt
           if ($LASTEXITCODE -ne 0) { throw "lc0 --version failed with exit code $LASTEXITCODE" }
           @('uci', 'quit') | Set-Content -Encoding ascii uci-input.txt
@@ -58,6 +64,9 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/lc0.exe dist/
           Copy-Item "$env:DNNL_ROOT/bin/dnnl.dll" dist/
+          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse | Select-Object -First 1
+          if (!$openmp) { throw "MSVC OpenMP runtime vcomp140.dll not found" }
+          Copy-Item $openmp.FullName dist/
       - uses: actions/upload-artifact@v4
         with:
           name: lc0-v0.33.0-rc0-windows-cpu-dnnl-2.2.4-polyglot-ownbook
