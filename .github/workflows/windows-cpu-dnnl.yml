@@ -61,6 +61,13 @@ jobs:
           Get-Content uci-output.txt
           if (!(Select-String -Path uci-output.txt -Pattern 'option name OwnBook')) { throw 'OwnBook UCI option missing' }
           if (!(Select-String -Path uci-output.txt -Pattern 'option name BookFile')) { throw 'BookFile UCI option missing' }
+      - name: Polyglot UCI integration tests
+        shell: pwsh
+        run: |
+          $openmp = Get-ChildItem "$env:VCToolsRedistDir" -Filter vcomp140.dll -Recurse | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          $zlibDir = Join-Path $PWD "build/subprojects/zlib-1.2.11"
+          $env:PATH = "$env:DNNL_ROOT/bin;$($openmp.Directory.FullName);$zlibDir;$env:PATH"
+          python tests/polyglot_uci_smoke.py build/lc0.exe
       - name: Package
         shell: pwsh
         run: |
