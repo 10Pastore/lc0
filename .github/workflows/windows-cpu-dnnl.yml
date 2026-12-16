@@ -1,0 +1,45 @@
+name: Windows CPU oneDNN
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/polyglot-ownbook-v033
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: python -m pip install --upgrade meson ninja
+      - name: Install oneDNN
+        shell: pwsh
+        run: |
+          vcpkg install dnnl:x64-windows
+          "DNNL_ROOT=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Configure
+        shell: pwsh
+        run: |
+          meson setup build --backend ninja --buildtype release -Dbuild_backends=true -Dlc0=true -Donnx=false -Dplain_cuda=false -Ddx=false -Dopencl=false -Dblas=true -Ddnnl=true -Donednn=true -Ddnnl_dir="$env:DNNL_ROOT" -Dopenblas=false -Dmkl=false -Daccelerate=false -Dgtest=false -Dnative_arch=false
+      - name: Build
+        run: meson compile -C build
+      - name: Verify
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'build/lc0.exe')) { throw 'lc0.exe was not produced' }
+          & 'build/lc0.exe' --version
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/lc0.exe dist/
+          Copy-Item "$env:DNNL_ROOT/bin/*.dll" dist/ -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lc0-v0.33.0-rc0-windows-cpu-dnnl-ownbook
+          path: dist/*
+          if-no-files-found: error
