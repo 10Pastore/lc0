@@ -30,6 +30,7 @@
 #include <algorithm>
 
 #include "chess/position.h"
+#include "chess/polyglot_book.h"
 #include "neural/backend.h"
 #include "neural/memcache.h"
 #include "neural/register.h"
@@ -62,6 +63,12 @@ const OptionId kPonderId{
 
 const OptionId kPreload{"preload", "",
                         "Initialize backend and load net on engine startup."};
+const OptionId kOwnBook{{.long_flag = "", .uci_option = "OwnBook",
+                         .help_text = "Use an external Polyglot opening book.",
+                         .visibility = OptionId::kAlwaysVisible}};
+const OptionId kBookFile{{.long_flag = "", .uci_option = "BookFile",
+                          .help_text = "Path to a Polyglot .bin opening book.",
+                          .visibility = OptionId::kAlwaysVisible}};
 }  // namespace
 
 void Engine::PopulateOptions(OptionsParser* options) {
@@ -69,6 +76,8 @@ void Engine::PopulateOptions(OptionsParser* options) {
   options->Add<StringOption>(kSyzygyTablebaseId);
   options->Add<BoolOption>(kStrictUciTiming) = false;
   options->Add<BoolOption>(kPreload) = false;
+  options->Add<BoolOption>(kOwnBook) = false;
+  options->Add<StringOption>(kBookFile) = "";
 }
 
 namespace {
@@ -237,6 +246,17 @@ void Engine::Go(const GoParams& params) {
   if (!last_position_) NewGame();
   InitializeSearchPosition(params.ponder);
   last_go_params_ = params;
+  if (!params.ponder && options_.Get<bool>(kOwnBook)) {
+    Position current = last_position_->startpos;
+    for (const Move move : last_position_->moves) current = Position(current, move);
+    const auto book_move = ProbePolyglotBook(
+        current, options_.Get<std::string>(kBookFile), params.searchmoves);
+    if (book_move) {
+      BestMoveInfo info(*book_move);
+      uci_forwarder_->OutputBestMove(&info);
+      return;
+    }
+  }
   search_->StartSearch(params);
 }
 
