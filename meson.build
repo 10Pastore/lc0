@@ -129,6 +129,7 @@ common_files += [
   'src/chess/board.cc',
   'src/chess/gamestate.cc',
   'src/chess/position.cc',
+  'src/chess/polyglot_book.cc',
   'src/chess/uciloop.cc',
   'src/neural/backend.cc',
   'src/neural/batchsplit.cc',
